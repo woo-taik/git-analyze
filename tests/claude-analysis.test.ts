@@ -78,7 +78,9 @@ describe('Claude analysis adapter and CLI default', () => {
     const transmission = options().transmission;
     const v5 = prepareClaudeAnalysisRequest(legacyPacket, settings.model, transmission, 'claude-analysis-prompt-v5');
     const v6 = prepareClaudeAnalysisRequest(legacyPacket, settings.model, transmission, 'claude-analysis-prompt-v6');
-    const v7 = prepareClaudeAnalysisRequest(packet, settings.model, transmission);
+    const v7 = prepareClaudeAnalysisRequest(packet, settings.model, transmission, 'claude-analysis-prompt-v7');
+    const v8 = prepareClaudeAnalysisRequest(packet, settings.model, transmission, 'claude-analysis-prompt-v8');
+    const latest = prepareClaudeAnalysisRequest(packet, settings.model, transmission);
     // Fingerprints recorded from the released v5 request for this fixture.
     expect(hash(v5.body)).toBe('53882f8981e30d9484b3a5da488cb6da28287e5018f72001b4220113d9f5df6b');
     expect(analysisCacheKey(v5, settings)).toBe('c22ef686d00f4bf9e8fe49762d5373573531a1d972ff4d8e3cdcce19cf94ddf5');
@@ -87,7 +89,16 @@ describe('Claude analysis adapter and CLI default', () => {
     expect(v6.body.messages).toEqual(v5.body.messages);
     expect(v6.body.output_config).toEqual(v5.body.output_config);
     expect(analysisCacheKey(v6, settings)).not.toBe(analysisCacheKey(v5, settings));
-    expect(v7.promptVersion).toBe(CLAUDE_ANALYSIS_PROMPT_VERSION);
+    expect(latest.promptVersion).toBe(CLAUDE_ANALYSIS_PROMPT_VERSION);
+    expect(latest.body.system).not.toBe(v8.body.system);
+    expect(latest.body.messages).toEqual(v8.body.messages);
+    expect(latest.body.output_config).toEqual(v8.body.output_config);
+    expect(analysisCacheKey(latest, settings)).not.toBe(analysisCacheKey(v8, settings));
+    expect(v8.body.system).not.toBe(v7.body.system);
+    expect(v8.body.messages).toEqual(v7.body.messages);
+    expect(v8.body.output_config).toEqual(v7.body.output_config);
+    expect(v8.wireSchemaVersion).toBe(v7.wireSchemaVersion);
+    expect(analysisCacheKey(v8, settings)).not.toBe(analysisCacheKey(v7, settings));
     expect(v7.wireSchemaVersion).toBe(CLAUDE_ANALYSIS_WIRE_SCHEMA_VERSION);
     expect(v7.body.system).toBe(v6.body.system);
     const branch = (v7.body.output_config.format.schema.$defs as {
@@ -247,7 +258,9 @@ describe('Claude analysis adapter and CLI default', () => {
     const legacyFile = join(root, 'legacy-analysis.json');
     expect(data.countRequest.system).toContain('one or two short Korean sentences in total');
     for (const [legacyVersion, citationNumber] of [['claude-analysis-prompt-v1', undefined], ['claude-analysis-prompt-v2', 1],
-      ['claude-analysis-prompt-v3', 1], ['claude-analysis-prompt-v4', 1], ['claude-analysis-prompt-v5', 1], ['claude-analysis-prompt-v6', 1]] as const) {
+      ['claude-analysis-prompt-v3', 1], ['claude-analysis-prompt-v4', 1], ['claude-analysis-prompt-v5', 1],
+      ['claude-analysis-prompt-v6', 1], ['claude-analysis-prompt-v7', 1], ['claude-analysis-prompt-v8', 1],
+      ['claude-analysis-prompt-v9', 1]] as const) {
       const legacy = prepareClaudeAnalysisRequest(packet, config.model, options().transmission, legacyVersion);
       expect(JSON.parse(legacy.body.messages[0]!.content).excerpts[0].citationNumber).toBe(citationNumber);
       const legacyKey = analysisCacheKey(legacy, saved.settings);
@@ -258,7 +271,7 @@ describe('Claude analysis adapter and CLI default', () => {
       await writeFile(legacyFile, JSON.stringify(saved));
       const loaded = await loadSavedAnalysis(legacyFile);
       expect(loaded.baseline).toEqual(restored.baseline);
-      if (legacyVersion === 'claude-analysis-prompt-v5') {
+      if (legacyVersion === 'claude-analysis-prompt-v5' || legacyVersion === 'claude-analysis-prompt-v7') {
         expect(renderAnalysisMarkdown(loaded.baseline.analysis, loaded.source, false, loaded.baseline.packet.complete, true, legacyVersion))
           .toContain(`> **효과 한 줄** — ${effect}`);
       }

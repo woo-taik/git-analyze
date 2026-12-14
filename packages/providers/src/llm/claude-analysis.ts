@@ -11,7 +11,10 @@ const LEGACY_PROMPT_VERSION = 'claude-analysis-prompt-v1';
 export const PREVIOUS_CLAUDE_ANALYSIS_PROMPT_VERSION = 'claude-analysis-prompt-v2';
 export const CLAUDE_IMPACT_PROMPT_VERSION = 'claude-analysis-prompt-v3';
 const CLAUDE_V6_PROMPT_VERSION = 'claude-analysis-prompt-v6';
-export const CLAUDE_ANALYSIS_PROMPT_VERSION = 'claude-analysis-prompt-v7';
+const CLAUDE_V7_PROMPT_VERSION = 'claude-analysis-prompt-v7';
+const CLAUDE_V8_PROMPT_VERSION = 'claude-analysis-prompt-v8';
+const CLAUDE_V9_PROMPT_VERSION = 'claude-analysis-prompt-v9';
+export const CLAUDE_ANALYSIS_PROMPT_VERSION = 'claude-analysis-prompt-v10';
 export const CLAUDE_ANALYSIS_WIRE_SCHEMA_VERSION = 'claude-analysis-wire-v3';
 const CLAUDE_V2_INSTRUCTIONS = [
   ANALYSIS_INSTRUCTIONS.replace(EXACT_CITATION_INSTRUCTION,
@@ -29,6 +32,24 @@ const CLAUDE_ANALYSIS_INSTRUCTIONS = [
   CLAUDE_IMPACT_BASE_INSTRUCTIONS,
   WORK_ITEM_IMPACT_INSTRUCTIONS,
 ].join('\n');
+const CLAUDE_V6_INSTRUCTIONS = [
+  CLAUDE_IMPACT_BASE_INSTRUCTIONS,
+  'The CLI prints one or two short Korean sentences in total. Center the headline and optional complementary sentence on one decision, without labels or line breaks. Put secondary details in the JSON sections.',
+  'Use problem-1 for the observed symptom and cause-1 for the mechanism. Mark unverified causes inferred. For decision-1 name the chosen change and connect it to the problem or cause when documented. Avoid restating the headline.',
+  'In alternatives, use alternative-1, alternative-2, ... for options and tradeoff-1, tradeoff-2, ... for their gains and costs. Compare only options for the same decision. Mark deduced options and trade-offs inferred, never historical deliberation.',
+  'Use metric-1 only for a meaningful quantity directly tied to the current change. For a measured before/after comparison, cite both values for the same measured target, unit, scope and comparable conditions. A documented delta alone is sufficient; never reconstruct missing totals. State what was measured, its unit and the measurement context, including the environment or date when documented. If evidence records only one local run, say so in the sentence and do not imply production or repeated results.',
+  'A count derived from code may be used only when the selected evidence shows both the old and new counts of a relevant behavior, such as the fields passed to a link. Name the counted item and give both counts; do not infer zero from missing context. Keep incidental counts and counts of commits, lines or tests out of the headline.',
+  'Keep a generic library benchmark, estimated size, earlier unrelated measurement and rollout target out of metric-1. If useful, record them with their original target, date or scope in constraints or verification. When the work only documents an earlier experiment, report the documentation change rather than claiming its measured results as impact of the current change.',
+  'If the current change has no supported quantity, give metric-1 status missing with no evidence. Use effect-1 for the observable, source-supported behavior and what it enables. Mark an uncertain effect inferred; do not infer performance, rollout or test execution from code or configuration alone.',
+  'When evidence shows a literal or Unicode range, preserve it or use a name established in the evidence. Do not infer a language or character class from the surrounding context.',
+].join('\n');
+const CLAUDE_V8_INSTRUCTIONS = [
+  CLAUDE_V6_INSTRUCTIONS,
+  'Select the headline in this order: a measurement of the changed artifact, a count of the changed behavior, then the directly observed change itself. Check the actual cited lines for the chosen decision before filling metric-1 and effect-1.',
+  'For a behavior count, compare the same output and input scenario on both sides of the patch. Enumerate distinct relevant fields carrying supplied values before and after. Explicit empty defaults count as unpopulated; do not count an enablement flag as data. When both counts follow from the patch, put the two numerals, the counted behavior and any input condition in metric-1 even if there is no benchmark. Cite the changed implementation and the example when both establish the count.',
+  'For size or performance comparisons, identify the artifact measured on each side. A size difference between library variants is background even when a document mentions it alongside the switch. Only put it in metric-1 if the evidence records the effect on the changed artifact itself. A caveat about unknown measurement conditions does not qualify a background number for the headline.',
+  'With no qualifying metric or count, mark metric-1 missing and make effect-1 the verified change from the primary implementation or document diff. Keep it on the same decision as decision-1. Put incidental changes and contextual figures outside the headline.',
+].join('\n');
 const instructionsByVersion = new Map([
   [LEGACY_PROMPT_VERSION, ANALYSIS_INSTRUCTIONS],
   [PREVIOUS_CLAUDE_ANALYSIS_PROMPT_VERSION, CLAUDE_V2_INSTRUCTIONS],
@@ -43,15 +64,19 @@ const instructionsByVersion = new Map([
     'For metric-1 write the chosen change and the most meaningful supported effect in one sentence. Keep the unit, qualifier and measurement basis of any measured delta; do not invent before or after totals. If no metric is supported, leave metric-1 missing and use effect-1 for the verified behavior.',
     'For decision-1 write one complementary sentence connecting the problem or cause to the choice. Include the most relevant alternative and trade-off only when evidenced. Avoid repeating the headline. Keep inferred comparisons in alternatives.',
   ].join('\n')],
-  [CLAUDE_V6_PROMPT_VERSION, [CLAUDE_IMPACT_BASE_INSTRUCTIONS,
-    'The CLI prints one or two short Korean sentences in total. Center the headline and optional complementary sentence on one decision, without labels or line breaks. Put secondary details in the JSON sections.',
-    'Use problem-1 for the observed symptom and cause-1 for the mechanism. Mark unverified causes inferred. For decision-1 name the chosen change and connect it to the problem or cause when documented. Avoid restating the headline.',
-    'In alternatives, use alternative-1, alternative-2, ... for options and tradeoff-1, tradeoff-2, ... for their gains and costs. Compare only options for the same decision. Mark deduced options and trade-offs inferred, never historical deliberation.',
-    'Use metric-1 only for a meaningful quantity directly tied to the current change. For a measured before/after comparison, cite both values for the same measured target, unit, scope and comparable conditions. A documented delta alone is sufficient; never reconstruct missing totals. State what was measured, its unit and the measurement context, including the environment or date when documented. If evidence records only one local run, say so in the sentence and do not imply production or repeated results.',
-    'A count derived from code may be used only when the selected evidence shows both the old and new counts of a relevant behavior, such as the fields passed to a link. Name the counted item and give both counts; do not infer zero from missing context. Keep incidental counts and counts of commits, lines or tests out of the headline.',
-    'Keep a generic library benchmark, estimated size, earlier unrelated measurement and rollout target out of metric-1. If useful, record them with their original target, date or scope in constraints or verification. When the work only documents an earlier experiment, report the documentation change rather than claiming its measured results as impact of the current change.',
-    'If the current change has no supported quantity, give metric-1 status missing with no evidence. Use effect-1 for the observable, source-supported behavior and what it enables. Mark an uncertain effect inferred; do not infer performance, rollout or test execution from code or configuration alone.',
-    'When evidence shows a literal or Unicode range, preserve it or use a name established in the evidence. Do not infer a language or character class from the surrounding context.',
+  [CLAUDE_V6_PROMPT_VERSION, CLAUDE_V6_INSTRUCTIONS],
+  [CLAUDE_V7_PROMPT_VERSION, CLAUDE_V6_INSTRUCTIONS],
+  [CLAUDE_V8_PROMPT_VERSION, CLAUDE_V8_INSTRUCTIONS],
+  [CLAUDE_V9_PROMPT_VERSION, [CLAUDE_V8_INSTRUCTIONS,
+    'Before choosing missing for metric-1, evaluate the changed mapping with one concrete input shown in a test or example. At the same destination list the names receiving nonempty input data under the removed code, then under the added code. Count the distinct names in each list. An output key that already existed with a blank value counts only on the side where it actually receives data. For example, old {a: input.a, b: null, c: null}, new {a: input.a, b: input.b, c: input.c} with all three inputs supplied yields one populated field before and three after. Flags and identifiers unrelated to the decision are outside the count.',
+    'If those lists differ and the count captures the primary change, metric-1 must be source_supported. In Korean state the concrete input condition, the counted fields or data, and both numeric counts. A code-derived count is sufficient without timing data, numeric literals in the patch, or proof that the test ran. Cite the implementation and the example. Use missing when neither a relevant measurement nor this bounded count is available.',
+    'When documentation gives paired measures of the same primary behavior, keep the quantity naming that behavior in the headline; include the companion measure when concise.',
+  ].join('\n')],
+  [CLAUDE_ANALYSIS_PROMPT_VERSION, [CLAUDE_V6_INSTRUCTIONS,
+    'Use this decision procedure to fill results for the primary decision. First discard contextual numbers from consideration for BOTH headline slots. Library-vs-library figures, estimates, budgets and historical trials belong only in constraints or verification. Merely mentioning a dependency size difference in a document about a particular screen does not measure that screen. To headline a size saving, the excerpt must attribute a before/after measurement or delta to the application artifact built before and after the change. A qualification like "measurement conditions unknown" cannot substitute for that link.',
+    'Next check for a recorded current measurement. Preserve its basis, unit, scope and before/after values. If the decision fixes fragmentation, report the changed count of pieces along with the total size when the evidence provides both.',
+    'Then check for a behavior count even if the diff contains no numeric literal. Evaluate the removed and added mapping at the SAME destination with one concrete input shown by the test or example. List distinct relevant keys receiving nonempty input data on each side and count them. For example, {a: input.a, b: null, c: null} becoming {a: input.a, b: input.b, c: input.c} with all inputs supplied yields one populated field before and three after. Ignore enablement flags. When this captures the main change, metric-1 is source_supported: give the example condition, counted data and BOTH counts in Korean. Cite the implementation and example; no timing data or test run is required.',
+    'If neither check qualifies, set metric-1 to missing with no citations; use effect-1 to describe the main change shown by the code or document. For a dependency substitution with only a library comparison, the first line should name the modified application component and its new dependency. Keep the contextual number entirely out of metric-1 and effect-1, including statements that qualify it or explain why it is missing.',
   ].join('\n')],
 ]);
 
@@ -71,8 +96,9 @@ export class ClaudeAnalysisError extends Error {
 export function prepareClaudeAnalysisRequest(packet: EvidencePacket, model: string, transmission: LlmAnalysisRequestOptions['transmission'],
   promptVersion: string = CLAUDE_ANALYSIS_PROMPT_VERSION) {
   if (typeof model !== 'string' || !model.trim()) throw new ClaudeAnalysisError('invalid_options', 'count');
-  const strictCitations = promptVersion === CLAUDE_ANALYSIS_PROMPT_VERSION;
-  const system = instructionsByVersion.get(strictCitations ? CLAUDE_V6_PROMPT_VERSION : promptVersion);
+  const strictCitations = [CLAUDE_V7_PROMPT_VERSION, CLAUDE_V8_PROMPT_VERSION,
+    CLAUDE_V9_PROMPT_VERSION, CLAUDE_ANALYSIS_PROMPT_VERSION].includes(promptVersion);
+  const system = instructionsByVersion.get(promptVersion);
   if (!system) throw new Error('Unsupported saved Claude prompt version');
   const prepared = prepareAnalysisTransmission(structuredClone(packet), structuredClone(transmission));
   const legacy = promptVersion === LEGACY_PROMPT_VERSION;
