@@ -8,6 +8,7 @@ import { writeHistoryReports } from './history-report.js';
 import { executePrepare } from './prepare.js';
 import { executeEvidence } from './evidence.js';
 import { executeAnalyze } from './analyze.js';
+import { executeAnalyzePeriod } from './analyze-period.js';
 import { executeReview } from './review.js';
 import { executeResume } from './resume.js';
 import { executeResumePeriod } from './resume-period.js';
@@ -19,7 +20,7 @@ const run = promisify(execFile);
 export class CommandService {
   async run() {
     const [command = 'help', ...extra] = process.argv.slice(2);
-    if (!['collect', 'prepare', 'evidence', 'analyze', 'review', 'resume', 'resume-period', 'db-archive', 'resume-db'].includes(command) && extra.length) throw new Error('Unexpected arguments. Use: pnpm cli help');
+    if (!['collect', 'prepare', 'evidence', 'analyze', 'analyze-period', 'review', 'resume', 'resume-period', 'db-archive', 'resume-db'].includes(command) && extra.length) throw new Error('Unexpected arguments. Use: pnpm cli help');
 
     switch (command) {
       case 'help':
@@ -36,6 +37,10 @@ export class CommandService {
           '    --model <claude-model> --model-epoch <revision-or-epoch> --context-window <tokens> (default provider: claude)',
           '    [--max-input-tokens 12000] [--max-output-tokens 6000] [--timeout-ms 60000]',
           '    [--redactions-file <json-array>] [--dry-run] [--cache-dir <path>] [--no-cache] [--output <new-directory>]',
+          '  pnpm cli analyze-period --repo <local-path> --author <email> --model <claude-model> --context-window <tokens>',
+          '    [--period 1w|1m|3m|6m] [--end <ISO-timestamp>] [--ref HEAD] [--path <repo-relative-path>] [--alias <email>]',
+          '    [--case <oid,oid,...>] [--model-epoch <revision>] [--redactions-file <json-array>] [--cache-dir <path>] [--send] [--output <new-directory>]',
+          '    Saves a local preview by default. --send runs Claude on the selected evidence.',
           '  pnpm cli review --analysis <analysis.json> [--changes <changes.json> --actor <local-user-label>] [--rebase] [--store-dir <path>] [--output <new-directory>]',
           '  pnpm cli resume --review <review.json> --claim <id>... [--kind achievement|activity] [--store-dir <path>] [--output <new-directory>]',
           '  pnpm cli resume-period --input <selections.json> [--period 1w|1m|3m|6m] [--end <ISO-timestamp>] [--output <new-directory>]',
@@ -66,6 +71,12 @@ export class CommandService {
         } else {
           console.log(JSON.stringify(result, null, 2));
         }
+        return;
+      }
+      case 'analyze-period': {
+        const result = await executeAnalyzePeriod(extra);
+        console.log(JSON.stringify(result, null, 2));
+        if (result.status === 'partial') process.exitCode = 1;
         return;
       }
       case 'review':

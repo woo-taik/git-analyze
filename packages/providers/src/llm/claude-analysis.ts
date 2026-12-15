@@ -19,6 +19,7 @@ const CLAUDE_V11_PROMPT_VERSION = 'claude-analysis-prompt-v11';
 const CLAUDE_V12_PROMPT_VERSION = 'claude-analysis-prompt-v12';
 const CLAUDE_V12_1_PROMPT_VERSION = 'claude-analysis-prompt-v12.1';
 export const CLAUDE_ANALYSIS_PROMPT_VERSION = CLAUDE_V12_1_PROMPT_VERSION;
+export const CLAUDE_PROBLEM_ANALYSIS_PROMPT_VERSION = 'claude-problem-analysis-v1';
 export const CLAUDE_ANALYSIS_WIRE_SCHEMA_VERSION = 'claude-analysis-wire-v3';
 const CLAUDE_V2_INSTRUCTIONS = [
   ANALYSIS_INSTRUCTIONS.replace(EXACT_CITATION_INSTRUCTION,
@@ -35,6 +36,16 @@ const CLAUDE_IMPACT_BASE_INSTRUCTIONS = CLAUDE_V2_INSTRUCTIONS.replace(
 const CLAUDE_ANALYSIS_INSTRUCTIONS = [
   CLAUDE_IMPACT_BASE_INSTRUCTIONS,
   WORK_ITEM_IMPACT_INSTRUCTIONS,
+].join('\n');
+const CLAUDE_PROBLEM_INSTRUCTIONS = [
+  CLAUDE_IMPACT_BASE_INSTRUCTIONS,
+  'Analyze why the change was necessary, how the cause was investigated, and what the resolution achieved. Write concise Korean for a technical reader.',
+  'In problem, use problem-1 for the observed symptom, affected scenario, and evidence used to identify it. Use cause-1 and, only as needed, cause-2 and so on to trace the old execution path or documented diagnosis to the symptom. Distinguish observations, diagnoses attributed to comments, and inferred causes. Mark missing evidence missing rather than inventing a symptom or root cause.',
+  'In alternatives, write one alternative-N claim per option, normally two or three options. Each must name the option and compare a concrete benefit and cost for the same problem. Identify the adopted approach, the previous approach when relevant, and any analytical alternative. Mark options proposed for comparison inferred and never imply they were historically considered. Support claims about what the code actually did with citations; label predicted costs as predictions.',
+  'In decision and implementation, explain the chosen change and connect it to the cause. Cite the old and new code, a relevant test example, or the documented decision. Do not assume intent or treat a commit title as verification.',
+  'In results, separate documented measurements (metric-N), code-derived effects or counts (effect-N), and test expectations (test-N). For a before/after count or measurement preserve the same item, scope, assumptions, unit, values and conditions. Trace the same branch through helpers and caller including cache and returned value. Test expectations do not prove execution. Same-run simulated and observed values are not before/after. For documentation-only changes distinguish recorded figures from new effects.',
+  'Do not omit the main result when the before/after is recoverable from the patch. In a repeated call path, count the same operation on the same ID, not all requests in the test. For a fallback shown in code, enumerate the complete previous and new defaults in the same error branch, and retain separate counts for distinct screens. When a test changes a displayed count, compute the old value using the old rule on the new test fixture, report both counts and label the new one a test expectation. Use the remaining results only for consequences of the problem under analysis.',
+  'In verification state meaningful gaps without implying test execution, deployment, release, or measured impact. For routine cleanup or sparse evidence mark unsupported sections missing, rather than inventing a problem or comparison. Keep the analysis focused on the supplied group.',
 ].join('\n');
 const CLAUDE_V6_INSTRUCTIONS = [
   CLAUDE_IMPACT_BASE_INSTRUCTIONS,
@@ -104,6 +115,8 @@ const instructionsByVersion = new Map([
   ].join('\n')],
 ]);
 
+instructionsByVersion.set(CLAUDE_PROBLEM_ANALYSIS_PROMPT_VERSION, CLAUDE_PROBLEM_INSTRUCTIONS);
+
 export type ClaudeAnalysisResult = OpenAiAnalysisResult;
 export class ClaudeAnalysisError extends Error {
   readonly validationPath: string | null;
@@ -111,7 +124,7 @@ export class ClaudeAnalysisError extends Error {
 
   constructor(readonly code: OpenAiAnalysisErrorCode, readonly stage: 'count' | 'analysis', readonly usage: LlmUsage | null = null,
     readonly httpStatus: number | null = null, readonly validationCode: string | null = null, readonly countedInputTokens: number | null = null,
-    validation?: AnalysisValidationError) {
+    validation?: AnalysisValidationError, readonly accountIssue?: 'credit_balance') {
     super(`Claude analysis failed: ${code} (${stage})`); this.name = 'ClaudeAnalysisError';
     this.validationPath = validation?.path ?? null;
     this.validationRule = validation?.rule ?? null;
@@ -120,7 +133,7 @@ export class ClaudeAnalysisError extends Error {
 export function prepareClaudeAnalysisRequest(packet: EvidencePacket, model: string, transmission: LlmAnalysisRequestOptions['transmission'],
   promptVersion: string = CLAUDE_ANALYSIS_PROMPT_VERSION) {
   if (typeof model !== 'string' || !model.trim()) throw new ClaudeAnalysisError('invalid_options', 'count');
-  const strictCitations = [CLAUDE_V7_PROMPT_VERSION, CLAUDE_V8_PROMPT_VERSION,
+  const strictCitations = [CLAUDE_PROBLEM_ANALYSIS_PROMPT_VERSION, CLAUDE_V7_PROMPT_VERSION, CLAUDE_V8_PROMPT_VERSION,
     CLAUDE_V9_PROMPT_VERSION, CLAUDE_V10_PROMPT_VERSION, CLAUDE_V11_PROMPT_VERSION,
     CLAUDE_V12_PROMPT_VERSION, CLAUDE_V12_1_PROMPT_VERSION].includes(promptVersion);
   const system = instructionsByVersion.get(promptVersion);
@@ -221,7 +234,10 @@ export class ClaudeAnalysisProvider implements LlmAnalysisProvider {
       catch (error) {
         if (signal.aborted) throw new ClaudeAnalysisError(options.signal?.aborted ? 'aborted' : 'timeout', stage);
         if (error instanceof Anthropic.APIConnectionTimeoutError) throw new ClaudeAnalysisError('timeout', stage);
-        if (error instanceof Anthropic.APIError && integer(error.status)) throw new ClaudeAnalysisError('http_error', stage, null, error.status);
+        if (error instanceof Anthropic.APIError && integer(error.status)) {
+          const accountIssue = error.status === 400 && /credit balance.*too low/i.test(error.message) ? 'credit_balance' : undefined;
+          throw new ClaudeAnalysisError('http_error', stage, null, error.status, null, null, undefined, accountIssue);
+        }
         throw new ClaudeAnalysisError('transport_error', stage);
       }
     };

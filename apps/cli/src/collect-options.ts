@@ -3,6 +3,17 @@ import { parseArgs } from 'node:util';
 const PERIODS = ['1w', '1m', '3m', '6m'] as const;
 const KST_OFFSET = 9 * 60 * 60 * 1_000;
 
+export function parsePeriodEnd(value: string): Date {
+  const day = value.slice(0, 10);
+  const midnight = new Date(`${day}T00:00:00Z`);
+  const end = new Date(value);
+  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    || !Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day || !Number.isFinite(end.getTime())) {
+    throw new Error('--end must be an ISO 8601 timestamp with a timezone');
+  }
+  return end;
+}
+
 export function parseCollectOptions(args: readonly string[], now = new Date()) {
   const { values } = parseArgs({
     args: [...args], strict: true, allowPositionals: false,

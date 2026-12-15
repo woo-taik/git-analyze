@@ -35,5 +35,7 @@ export async function executeAnalysis(packet: EvidencePacket, settings: Analysis
 export function analysisProviderFailure(error: unknown) {
   if (!(error instanceof ClaudeAnalysisError || error instanceof OpenAiAnalysisError)) return null;
   const { code, stage, usage, httpStatus, validationCode, validationPath, validationRule, countedInputTokens } = error;
-  return { code, stage, usage, httpStatus, validationCode, validationPath, validationRule, countedInputTokens };
+  const accountIssue = error instanceof ClaudeAnalysisError ? error.accountIssue : undefined;
+  return { code, stage, usage, httpStatus, validationCode, validationPath, validationRule, countedInputTokens,
+    ...(accountIssue ? { accountIssue } : {}) };
 }

@@ -117,6 +117,14 @@ pnpm cli analyze --input ".data\law-evidence\evidence.json" --bindings ".data\la
 
 `--dry-run`은 키·외부 호출 없이 전송 미리보기를 저장한다. 실제 분석은 `ANTHROPIC_API_KEY`를 설정하고 Claude 모델을 명시한 뒤 `--dry-run`을 제거해 새 출력 폴더로 실행한다. 토큰 계산도 외부 전송이다. 동일 요청은 키 없이도 외부 호출 0회로 재사용한다. 입력 형식·마스킹·예산·실패·캐시 계약은 [분석 CLI 사용법](docs/analysis-cli.md)을 따른다.
 
+## 기간별 문제 해결 분석
+
+```powershell
+pnpm cli analyze-period --repo C:/dev/law --ref develop --author "<작성자 이메일>" --period 1w --model "<Claude 모델>" --context-window <모델-context-토큰-수>
+```
+
+수집부터 근거 선택까지 한 명령으로 실행하고 전송 미리보기를 저장한다. `--send`를 지정하면 Claude가 문제 정의와 발견 근거, 원인, 대안별 트레이드오프, 적용한 해결, 영향과 성과를 분석한다. 출력은 `analyze-period.md`와 `analyze-period.json`이다. [기간 지정·수동 묶기·미리보기 사용법](docs/analysis-cli.md#기간별-문제-해결-분석)
+
 ## 사용자 확인 후 성과 문장 출력
 
 ```powershell

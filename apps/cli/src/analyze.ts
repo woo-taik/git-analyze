@@ -20,6 +20,8 @@ function positive(value: string | undefined, fallback?: number, maximum = Number
 export async function executeAnalyze(args: readonly string[], dependencies: {
   readonly fetch?: typeof fetch;
   readonly env?: NodeJS.ProcessEnv;
+  readonly redactValues?: readonly string[];
+  readonly expectedCacheKey?: string;
 } = {}) {
   const { values } = parseArgs({ args: [...args], strict: true, allowPositionals: false, options: {
     input: { type: 'string' }, bindings: { type: 'string' }, excerpt: { type: 'string', multiple: true }, provider: { type: 'string' },
@@ -45,11 +47,14 @@ export async function executeAnalyze(args: readonly string[], dependencies: {
   if (!Array.isArray(redactions) || redactions.some((value) => typeof value !== 'string' || !value.trim())) {
     throw new Error('Redactions file must contain a JSON array of nonempty strings');
   }
-  const transmission = { allowedExcerptIds: values.excerpt, redactValues: redactions as string[] };
+  const transmission = { allowedExcerptIds: values.excerpt, redactValues: [...redactions as string[], ...(dependencies.redactValues ?? [])] };
   const promptVersion = values['prompt-version'];
   if (promptVersion !== undefined && settings.provider !== 'claude') throw new Error('--prompt-version requires Claude');
   const prepared = prepareAnalysisRequest(loaded.packet, settings, transmission, promptVersion);
   const key = analysisCacheKey(prepared, settings);
+  if (dependencies.expectedCacheKey !== undefined && key !== dependencies.expectedCacheKey) {
+    throw new Error('Analysis request changed after preview');
+  }
   const cacheDirectory = resolve(values['cache-dir'] ?? join('.cache', 'analysis'));
   if (values['dry-run']) {
     const preview = { schemaVersion: 1, status: 'preview', createdAt: new Date().toISOString(), source: loaded.source,
@@ -93,7 +98,7 @@ export async function executeAnalyze(args: readonly string[], dependencies: {
         if (providerFailure?.validationRule) lines.push(`- 검증 규칙 \`${providerFailure.validationRule}\``);
         lines.push('- 정상 결과 캐시에 저장하지 않았다. 사용량이 null이어도 무과금을 의미하지 않는다.', '');
         const files = await saveAnalysisReports(directory, 'failure', failure, lines.join('\n'));
-        throw new Error(`Analysis failed: ${failure.error.code}. Failure report: ${files.jsonPath}`);
+        throw new Error(`Analysis failed: ${failure.error.code}. Failure report: ${files.jsonPath}`, { cause: providerFailure });
       }
       if (!values['no-cache']) {
         try { await storeAnalysisCache(cacheDirectory, key, result); cacheStored = true; }

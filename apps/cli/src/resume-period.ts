@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { hash } from './analysis-cache.js';
 import { identity, object, readBoundedJson } from './analysis-input.js';
 import { analysisSourceLines, reserveAnalysisDirectory, saveAnalysisReports } from './analysis-report.js';
-import { resolveKstPeriod } from './collect-options.js';
+import { parsePeriodEnd, resolveKstPeriod } from './collect-options.js';
 import { escapeMarkdownText as text } from './history-report.js';
 import { buildResumeDraft, loadCurrentResumeReview, readResumeSnapshot, renderResumeTrace } from './resume.js';
 import { withReviewLock } from './review-store.js';
@@ -17,17 +17,6 @@ type Entry = ReturnType<typeof buildResumeDraft> & {
   activityCommits: { oid: string; committedAt: string }[];
 };
 const compareIds = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-
-function parsePeriodEnd(value: string): Date {
-  const day = value.slice(0, 10);
-  const midnight = new Date(`${day}T00:00:00Z`);
-  const end = new Date(value);
-  if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    || !Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== day || !Number.isFinite(end.getTime())) {
-    throw new Error('--end must be an ISO 8601 timestamp with a timezone');
-  }
-  return end;
-}
 
 async function readSelections(path: string) {
   const manifest = object(await readBoundedJson(path, 1_048_576));
