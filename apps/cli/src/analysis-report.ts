@@ -90,7 +90,9 @@ export function renderAnalysisMarkdown(value: WorkItemAnalysis, source: Source, 
   const impactFormat = promptVersion === CLAUDE_ANALYSIS_PROMPT_VERSION || promptVersion === CLAUDE_IMPACT_PROMPT_VERSION
     || promptVersion === 'claude-analysis-prompt-v4' || promptVersion === 'claude-analysis-prompt-v5'
     || promptVersion === 'claude-analysis-prompt-v6' || promptVersion === 'claude-analysis-prompt-v7'
-    || promptVersion === 'claude-analysis-prompt-v8' || promptVersion === 'claude-analysis-prompt-v9';
+    || promptVersion === 'claude-analysis-prompt-v8' || promptVersion === 'claude-analysis-prompt-v9'
+    || promptVersion === 'claude-analysis-prompt-v10' || promptVersion === 'claude-analysis-prompt-v11'
+    || promptVersion === 'claude-analysis-prompt-v12';
   const lines = ['# 작업 분석 초안', '',
     ...(impactFormat ? [`> **효과 한 줄** — ${impact ? text(impact) : '근거로 확인된 효과 없음'}`, ''] : []),
     ...analysisSourceLines(source), `- 분석 입력 버전: ${value.inputVersion}`,

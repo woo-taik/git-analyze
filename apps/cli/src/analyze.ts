@@ -26,7 +26,7 @@ export async function executeAnalyze(args: readonly string[], dependencies: {
     'redactions-file': { type: 'string' }, model: { type: 'string' }, 'model-epoch': { type: 'string' },
     'context-window': { type: 'string' }, 'max-input-tokens': { type: 'string' }, 'max-output-tokens': { type: 'string' },
     'timeout-ms': { type: 'string' }, 'dry-run': { type: 'boolean' }, output: { type: 'string' },
-    'cache-dir': { type: 'string' }, 'no-cache': { type: 'boolean' },
+    'cache-dir': { type: 'string' }, 'no-cache': { type: 'boolean' }, 'prompt-version': { type: 'string' },
   } });
   if (!values.input?.trim() || !values.bindings?.trim()) throw new Error('analyze requires --input <evidence.json> and --bindings <bindings.json>');
   if (!values.excerpt?.length) throw new Error('analyze requires explicitly reviewed --excerpt <id> selections');
@@ -46,7 +46,9 @@ export async function executeAnalyze(args: readonly string[], dependencies: {
     throw new Error('Redactions file must contain a JSON array of nonempty strings');
   }
   const transmission = { allowedExcerptIds: values.excerpt, redactValues: redactions as string[] };
-  const prepared = prepareAnalysisRequest(loaded.packet, settings, transmission);
+  const promptVersion = values['prompt-version'];
+  if (promptVersion !== undefined && settings.provider !== 'claude') throw new Error('--prompt-version requires Claude');
+  const prepared = prepareAnalysisRequest(loaded.packet, settings, transmission, promptVersion);
   const key = analysisCacheKey(prepared, settings);
   const cacheDirectory = resolve(values['cache-dir'] ?? join('.cache', 'analysis'));
   if (values['dry-run']) {
@@ -79,7 +81,7 @@ export async function executeAnalyze(args: readonly string[], dependencies: {
     let cacheStored = false;
     if (!result) {
       try {
-        result = await executeAnalysis(loaded.packet, settings, transmission, apiKey!, dependencies.fetch);
+        result = await executeAnalysis(loaded.packet, settings, transmission, apiKey!, dependencies.fetch, promptVersion);
       } catch (error) {
         const providerFailure = analysisProviderFailure(error);
         const failure = { schemaVersion: 1, status: 'failed', createdAt: new Date().toISOString(), source: loaded.source,

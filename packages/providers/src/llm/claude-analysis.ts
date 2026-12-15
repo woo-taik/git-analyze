@@ -14,7 +14,11 @@ const CLAUDE_V6_PROMPT_VERSION = 'claude-analysis-prompt-v6';
 const CLAUDE_V7_PROMPT_VERSION = 'claude-analysis-prompt-v7';
 const CLAUDE_V8_PROMPT_VERSION = 'claude-analysis-prompt-v8';
 const CLAUDE_V9_PROMPT_VERSION = 'claude-analysis-prompt-v9';
-export const CLAUDE_ANALYSIS_PROMPT_VERSION = 'claude-analysis-prompt-v10';
+const CLAUDE_V10_PROMPT_VERSION = 'claude-analysis-prompt-v10';
+const CLAUDE_V11_PROMPT_VERSION = 'claude-analysis-prompt-v11';
+const CLAUDE_V12_PROMPT_VERSION = 'claude-analysis-prompt-v12';
+const CLAUDE_V12_1_PROMPT_VERSION = 'claude-analysis-prompt-v12.1';
+export const CLAUDE_ANALYSIS_PROMPT_VERSION = CLAUDE_V12_1_PROMPT_VERSION;
 export const CLAUDE_ANALYSIS_WIRE_SCHEMA_VERSION = 'claude-analysis-wire-v3';
 const CLAUDE_V2_INSTRUCTIONS = [
   ANALYSIS_INSTRUCTIONS.replace(EXACT_CITATION_INSTRUCTION,
@@ -50,6 +54,19 @@ const CLAUDE_V8_INSTRUCTIONS = [
   'For size or performance comparisons, identify the artifact measured on each side. A size difference between library variants is background even when a document mentions it alongside the switch. Only put it in metric-1 if the evidence records the effect on the changed artifact itself. A caveat about unknown measurement conditions does not qualify a background number for the headline.',
   'With no qualifying metric or count, mark metric-1 missing and make effect-1 the verified change from the primary implementation or document diff. Keep it on the same decision as decision-1. Put incidental changes and contextual figures outside the headline.',
 ].join('\n');
+const CLAUDE_V10_INSTRUCTIONS = [
+  CLAUDE_V6_INSTRUCTIONS,
+  'Use this decision procedure to fill results for the primary decision. First discard contextual numbers from consideration for BOTH headline slots. Library-vs-library figures, estimates, budgets and historical trials belong only in constraints or verification. Merely mentioning a dependency size difference in a document about a particular screen does not measure that screen. To headline a size saving, the excerpt must attribute a before/after measurement or delta to the application artifact built before and after the change. A qualification like "measurement conditions unknown" cannot substitute for that link.',
+  'Next check for a recorded current measurement. Preserve its basis, unit, scope and before/after values. If the decision fixes fragmentation, report the changed count of pieces along with the total size when the evidence provides both.',
+  'Then check for a behavior count even if the diff contains no numeric literal. Evaluate the removed and added mapping at the SAME destination with one concrete input shown by the test or example. List distinct relevant keys receiving nonempty input data on each side and count them. For example, {a: input.a, b: null, c: null} becoming {a: input.a, b: input.b, c: input.c} with all inputs supplied yields one populated field before and three after. Ignore enablement flags. When this captures the main change, metric-1 is source_supported: give the example condition, counted data and BOTH counts in Korean. Cite the implementation and example; no timing data or test run is required.',
+  'If neither check qualifies, set metric-1 to missing with no citations; use effect-1 to describe the main change shown by the code or document. For a dependency substitution with only a library comparison, the first line should name the modified application component and its new dependency. Keep the contextual number entirely out of metric-1 and effect-1, including statements that qualify it or explain why it is missing.',
+].join('\n');
+const CLAUDE_V12_INSTRUCTIONS = [
+  CLAUDE_V10_INSTRUCTIONS,
+  'Headline decision: for a documentation-only patch describing earlier work, stop at effect-1: name the section or procedure added. Keep historical measurements in verification, even with attribution.',
+  'Otherwise fill results before finalizing. Count the old and new members of any changed accepted set, configuration list or populated payload, including context lines. For a conditional member, give BOTH totals: “기본 A개에서 B개로, 옵션 사용 시 A개에서 C개로”. A list of names alone is incomplete.',
+  'For repeated work, trace one item through both versions, under the same explicit branch, cache state and return value. Count the same operation across caller and helper; distinguish it from all network calls. Write “조건 X에서 코드상 Y 호출이 A회에서 B회로 바뀐다”. When the path fixes both counts, this narrowly scoped code fact is source_supported. Cite both sides. Use it as the metric-1 claim in results so the first line gives both counts. Use missing only if the excerpts cannot establish a relevant measurement or count.',
+].join('\n');
 const instructionsByVersion = new Map([
   [LEGACY_PROMPT_VERSION, ANALYSIS_INSTRUCTIONS],
   [PREVIOUS_CLAUDE_ANALYSIS_PROMPT_VERSION, CLAUDE_V2_INSTRUCTIONS],
@@ -72,11 +89,18 @@ const instructionsByVersion = new Map([
     'If those lists differ and the count captures the primary change, metric-1 must be source_supported. In Korean state the concrete input condition, the counted fields or data, and both numeric counts. A code-derived count is sufficient without timing data, numeric literals in the patch, or proof that the test ran. Cite the implementation and the example. Use missing when neither a relevant measurement nor this bounded count is available.',
     'When documentation gives paired measures of the same primary behavior, keep the quantity naming that behavior in the headline; include the companion measure when concise.',
   ].join('\n')],
-  [CLAUDE_ANALYSIS_PROMPT_VERSION, [CLAUDE_V6_INSTRUCTIONS,
-    'Use this decision procedure to fill results for the primary decision. First discard contextual numbers from consideration for BOTH headline slots. Library-vs-library figures, estimates, budgets and historical trials belong only in constraints or verification. Merely mentioning a dependency size difference in a document about a particular screen does not measure that screen. To headline a size saving, the excerpt must attribute a before/after measurement or delta to the application artifact built before and after the change. A qualification like "measurement conditions unknown" cannot substitute for that link.',
-    'Next check for a recorded current measurement. Preserve its basis, unit, scope and before/after values. If the decision fixes fragmentation, report the changed count of pieces along with the total size when the evidence provides both.',
-    'Then check for a behavior count even if the diff contains no numeric literal. Evaluate the removed and added mapping at the SAME destination with one concrete input shown by the test or example. List distinct relevant keys receiving nonempty input data on each side and count them. For example, {a: input.a, b: null, c: null} becoming {a: input.a, b: input.b, c: input.c} with all inputs supplied yields one populated field before and three after. Ignore enablement flags. When this captures the main change, metric-1 is source_supported: give the example condition, counted data and BOTH counts in Korean. Cite the implementation and example; no timing data or test run is required.',
-    'If neither check qualifies, set metric-1 to missing with no citations; use effect-1 to describe the main change shown by the code or document. For a dependency substitution with only a library comparison, the first line should name the modified application component and its new dependency. Keep the contextual number entirely out of metric-1 and effect-1, including statements that qualify it or explain why it is missing.',
+  [CLAUDE_V10_PROMPT_VERSION, CLAUDE_V10_INSTRUCTIONS],
+  [CLAUDE_V12_PROMPT_VERSION, CLAUDE_V12_INSTRUCTIONS],
+  [CLAUDE_V12_1_PROMPT_VERSION, [CLAUDE_V10_INSTRUCTIONS,
+    'Documentation-only diff recording prior work: headline the new documentation in effect-1; put past measurements only in verification.',
+    'Always fill results. For changed allowlists or configured projects, enumerate members on each side including unchanged context, then headline both numeric totals. For optional entries give default BEFORE/AFTER and enabled BEFORE/AFTER, naming the condition. Listing names alone misses the count.',
+    'For repeated work, trace one item across caller and helper before and after, holding branch, cache state and returned value fixed. Count calls to the same operation, not total fetches. Write the applicable condition and both numerals directly in metric-1. A deterministic count scoped to that code path is source_supported; cite both sides. Missing runtime measurements do not invalidate a code count.',
+  ].join('\n')],
+  [CLAUDE_V11_PROMPT_VERSION, [CLAUDE_V6_INSTRUCTIONS,
+    'Fill results with metric-1 and effect-1. The reader sees the first supported one. Start with the changed artifact. If the supplied change only adds documentation of earlier work, set metric-1 missing and headline the new documentation or procedure in effect-1. Even accurate measurements attributed to that document belong in verification. If code/build configuration also changed, use a recorded before/after measurement only when tied to that change and that artifact. Preserve companion measures when they describe the same result. Exclude library comparisons, thresholds and budgets from measured savings.',
+    'Before declaring a metric missing, reconstruct the old and new behavior using unchanged context plus removed/added lines. Count distinct supported variants in an allowlist, enabled entries in configuration, or fields actually populated for a supplied example. Compare the same input on both sides: explicit empty defaults are unpopulated and flags are not data fields. For optional entries report the old count and both new counts, naming the default and opt-in conditions. Report the totals, even when the diff already names every addition or removal. Do not substitute a nearby setting for a count of the main behavior.',
+    'For a changed call path, follow the same concrete branch through the caller and helpers in both versions. Count calls to the same operation for the same item, stating the preconditions such as cache state and a returned value. Distinguish that operation from total requests in a test. A deterministic path or count directly shown by the cited code is source_supported as a code fact without a measured run. If a required branch or baseline is absent, leave it unconfirmed.',
+    'When a relevant comparison is supported, put the counted item, condition and explicit before and after numerals in metric-1 itself. Cite the excerpts establishing both sides. Otherwise use missing with no citations and describe the verified primary behavior in effect-1. Keep library size comparisons and past measurements out of both headline claims, even with a caveat. Describe test expectations and configuration as such.',
   ].join('\n')],
 ]);
 
@@ -97,7 +121,8 @@ export function prepareClaudeAnalysisRequest(packet: EvidencePacket, model: stri
   promptVersion: string = CLAUDE_ANALYSIS_PROMPT_VERSION) {
   if (typeof model !== 'string' || !model.trim()) throw new ClaudeAnalysisError('invalid_options', 'count');
   const strictCitations = [CLAUDE_V7_PROMPT_VERSION, CLAUDE_V8_PROMPT_VERSION,
-    CLAUDE_V9_PROMPT_VERSION, CLAUDE_ANALYSIS_PROMPT_VERSION].includes(promptVersion);
+    CLAUDE_V9_PROMPT_VERSION, CLAUDE_V10_PROMPT_VERSION, CLAUDE_V11_PROMPT_VERSION,
+    CLAUDE_V12_PROMPT_VERSION, CLAUDE_V12_1_PROMPT_VERSION].includes(promptVersion);
   const system = instructionsByVersion.get(promptVersion);
   if (!system) throw new Error('Unsupported saved Claude prompt version');
   const prepared = prepareAnalysisTransmission(structuredClone(packet), structuredClone(transmission));
